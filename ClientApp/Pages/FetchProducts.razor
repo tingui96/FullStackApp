@@ -1,0 +1,135 @@
+@page "/fetchproducts"
+@using System.Text.Json
+@inject HttpClient HttpClient
+
+<h3>Product List</h3>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+@if (products != null && products.Length > 0)
+{
+    <p class="text-muted">Showing @products.Length products (last updated: @lastUpdated.ToString("HH:mm:ss"))</p>
+
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Category</th>
+                <th>Price</th>
+                <th>Stock</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var product in products)
+            {
+                <tr>
+                    <td>@product.Id</td>
+                    <td>@product.Name</td>
+                    <td>@product.Category</td>
+                    <td>$@product.Price</td>
+                    <td>@product.Stock</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else if (errorMessage == null)
+{
+    <p><em>Loading...</em></p>
+}
+
+@code {
+    private Product[]? products;
+    private string? errorMessage;
+    private DateTime lastUpdated;
+
+    // Copilot assisted: structured JSON deserialization with ApiResponse envelope,
+    // error handling for malformed JSON, and client-side caching to prevent
+    // redundant API calls on repeated navigation.
+    private static Product[]? cachedProducts;
+    private static DateTime cacheExpiry;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Client-side cache: avoids redundant API calls when navigating back.
+        // Copilot identified repeated OnInitializedAsync calls as a performance issue.
+        if (cachedProducts != null && DateTime.UtcNow < cacheExpiry)
+        {
+            products = cachedProducts;
+            lastUpdated = cacheExpiry.AddMinutes(-5);
+            return;
+        }
+
+        try
+        {
+            var response = await HttpClient.GetAsync("/api/productlist");
+            response.EnsureSuccessStatusCode();
+            var json = await response.Content.ReadAsStringAsync();
+
+            // Deserialize the structured ApiResponse envelope from the back-end.
+            // Copilot generated this pattern to handle the wrapper object.
+            var apiResponse = JsonSerializer.Deserialize<ApiResponse>(json, new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            });
+
+            if (apiResponse?.Data != null)
+            {
+                products = apiResponse.Data;
+                lastUpdated = apiResponse.Timestamp;
+
+                // Cache for 5 minutes to reduce redundant API calls.
+                cachedProducts = products;
+                cacheExpiry = DateTime.UtcNow.AddMinutes(5);
+            }
+            else
+            {
+                errorMessage = "No product data available.";
+            }
+        }
+        catch (HttpRequestException ex)
+        {
+            errorMessage = $"Error fetching products: {ex.Message}";
+            Console.WriteLine($"Error: {ex.Message}");
+        }
+        catch (JsonException ex)
+        {
+            // Handles malformed JSON from the back-end.
+            // Copilot added this catch block to gracefully handle deserialization failures.
+            errorMessage = "Error: The server returned an invalid response format.";
+            Console.WriteLine($"JSON Error: {ex.Message}");
+        }
+        catch (TaskCanceledException)
+        {
+            errorMessage = "Request timed out. Please try again.";
+            Console.WriteLine("Error: Request timed out.");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Unexpected error: {ex.Message}";
+            Console.WriteLine($"Error: {ex.Message}");
+        }
+    }
+
+    // Models matching the structured API response.
+    // Copilot recommended keeping front-end models aligned with back-end DTOs.
+    public class ApiResponse
+    {
+        public Product[]? Data { get; set; }
+        public int TotalCount { get; set; }
+        public DateTime Timestamp { get; set; }
+    }
+
+    public class Product
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public decimal Price { get; set; }
+        public int Stock { get; set; }
+        public string Category { get; set; } = string.Empty;
+    }
+}

@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "dgSpecHash": "PkUcO9+yXjo=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\skull\\source\\repos\\tingui96\\Blazor Full Stack\\FullStackApp\\ServerApp\\ServerApp.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\skull\\.nuget\\packages\\microsoft.aspnetcore.openapi\\10.0.8\\microsoft.aspnetcore.openapi.10.0.8.nupkg.sha512",
+    "C:\\Users\\skull\\.nuget\\packages\\microsoft.openapi\\2.0.0\\microsoft.openapi.2.0.0.nupkg.sha512"
+  ],
+  "logs": []
+}
